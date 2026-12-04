@@ -27,6 +27,10 @@ Method (fitted on the 12 public practice snapshots):
     log-slope across all games is at most -0.0135 and the median
     last-week / first-week daily total is at most 0.94, the whole platform
     is drifting down and nothing breaks out, so the answer is empty.
+    One exception: if any eligible game has a breakout probability of at
+    least 0.70, the gate does not fire — a strong individual grower can
+    break out even in a down week. On the practice dead weeks the highest
+    single-game probability is 0.62, so they still come out empty.
 
 Standard library only. Deterministic: no randomness, no hash() ordering.
 """
@@ -60,6 +64,7 @@ QUALITY_STRENGTH = 1.5   # how much favorites/session move the estimate
 PICK_MIN = 0.25          # minimum breakout probability to list a game
 DEAD_SLOPE = -0.0135     # median log-slope at or below this => dead week
 DEAD_RATIO = 0.94        # median last7/first7 at or below this => dead week
+DEAD_OVERRIDE_MIN = 0.70 # a game this likely overrides the dead-week gate
 SPIKE_FACTOR = 3.0       # a day this far above the recent median is a spike
 
 
@@ -175,14 +180,18 @@ def week_is_dead(games):
 
 def rank_snapshot(snapshot):
     games = snapshot["games"]
-    if week_is_dead(games):
-        return []
     scored = []
     for game in games:
         if game["visits"] >= ELIGIBLE_MAX_VISITS:
             continue
         p, projected = breakout_probability(game)
         scored.append((p, projected, game["id"]))
+    # Score first, gate second: a game with a high breakout probability
+    # overrides the dead-week gate, so a strong grower is never lost to a
+    # platform-wide down week. With no such game, the gate applies as before.
+    if scored and max(p for p, _, _ in scored) < DEAD_OVERRIDE_MIN \
+            and week_is_dead(games):
+        return []
     scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
     return [gid for p, _, gid in scored if p >= PICK_MIN][:MAX_PICKS]
 
@@ -192,7 +201,7 @@ def main():
     if not inputs:
         return
     name = inputs[0]
-    with open(os.path.join(INPUT_DIR, name), "r", encoding="utf-8") as fh:
+    with open(os.path.join(INPUT_DIR, name), "r", encoding="utf-8-sig") as fh:
         snapshot = json.load(fh)
     ranked = rank_snapshot(snapshot)
     out_name = name[:-3] + ".out" if name.endswith(".in") else name + ".out"
