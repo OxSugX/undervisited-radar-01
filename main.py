@@ -36,8 +36,11 @@ import math
 import os
 import statistics
 
-INPUT_DIR = "/input"
-OUTPUT_DIR = "/output"
+INPUT_DIR = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+# The harness passes the case dirs via MAKEFUN_INPUT_DIR /
+# MAKEFUN_OUTPUT_DIR under the process driver; the absolute
+# /input and /output paths are the fallback for the sandbox mounts.
 
 ELIGIBLE_MAX_VISITS = 25000
 BREAKOUT_TARGET = 100000
